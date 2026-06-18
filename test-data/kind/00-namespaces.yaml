@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crd-wizard-lab
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    crd-wizard-py/test-data: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crd-wizard-ops
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    crd-wizard-py/test-data: "true"

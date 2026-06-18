@@ -1,0 +1,84 @@
+@startuml
+title Runtime flow веб-API
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor "Пользователь" as User
+participant "Браузер\nNext.js UI" as Browser
+participant "Go HTTP Server\ninternal/web" as Server
+participant "Logger Middleware" as Logger
+participant "API Handler" as Handler
+participant "ClusterManager" as Manager
+participant "Клиент Kubernetes\nclient-go" as Client
+participant "Kubernetes API Server" as Api
+participant "Генератор" as Generator
+participant "AI Client" as AI
+participant "LLM Provider\nOllama или Gemini" as LLM
+participant "Веб-поиск" as Search
+
+User -> Browser : открывает дашборд или генератор
+Browser -> Server : GET static page
+Server --> Browser : встроенные HTML, JS, CSS
+
+Browser -> Server : GET /api/clusters
+Server -> Logger : логирует запрос
+Logger -> Handler : передает обработчику
+Handler -> Manager : ListClusters()
+Manager --> Handler : контексты
+Handler --> Browser : JSON со списком кластеров
+
+Browser -> Server : GET /api/crds\nX-Cluster-Name опционален
+Server -> Logger : логирует запрос
+Logger -> Handler : передает обработчику
+Handler -> Manager : getClientForRequest()
+Manager --> Handler : выбранный клиент
+Handler -> Client : список CRD и подсчет экземпляров
+Client -> Api : apiextensions list CRDs
+Client -> Api : dynamic list custom resources
+Api --> Client : CRD и счетчики экземпляров
+Client --> Handler : API-модели CRD
+Handler --> Browser : JSON со списком CRD
+
+alt Пользователь открывает экземпляры или детали ресурса
+  Browser -> Server : GET /api/crs, /api/cr, /api/events, /api/resource-graph
+  Handler -> Client : запрашивает данные выбранного ресурса
+  Client -> Api : dynamic, core, discovery запросы
+  Api --> Client : CR, события, ownership-данные
+  Client --> Handler : payload ресурса
+  Handler --> Browser : JSON-ответ
+end
+
+alt Пользователь экспортирует документацию
+  Browser -> Server : GET /api/export или /api/export-all
+  Handler -> Client : GetFullCRD()
+  Client -> Api : получает схему CRD
+  Api --> Client : CRD
+  Handler -> Generator : Generate(html или markdown)
+  Generator --> Handler : байты документа
+  Handler --> Browser : файл или ZIP
+end
+
+alt Генерация AI-контекста включена
+  Browser -> Server : POST /api/crd/generate-context
+  Handler -> AI : GenerateCrdContext()
+  par Обогащение контекста
+    AI -> Client : FetchCRDExamples()
+    Client -> Api : получает live-примеры
+    Api --> Client : примеры
+  and Опциональный веб-поиск
+    AI -> Search : ищет примеры CRD
+    Search --> AI : фрагменты результатов
+  end
+  AI -> LLM : обогащенный prompt
+  LLM --> AI : сгенерированный контент
+  AI -> Client : DryRun(generated YAML)
+  Client -> Api : server-side dry-run
+  Api --> Client : результат валидации
+  AI --> Handler : сгенерированный текст
+  Handler --> Browser : text/plain ответ
+end
+
+@enduml

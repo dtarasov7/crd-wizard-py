@@ -1,0 +1,51 @@
+@startuml
+title Контекст системы CRD Wizard
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor "Администратор кластера" as Admin
+actor "Разработчик" as Developer
+
+rectangle "CRD Wizard Py\nОднофайловый Python TUI" as PyApp
+rectangle "CR(D) Wizard\nGo CLI, TUI, Web UI, API" as GoApp
+
+cloud "Кластеры Kubernetes" as K8s {
+  rectangle "Kubernetes API Server" as ApiServer
+  database "CRD, CR, Events,\nOwner References" as K8sData
+}
+
+rectangle "kubeconfig\nконтексты и учетные данные" as Kubeconfig
+rectangle "kubectl" as Kubectl
+rectangle "Локальный Ollama" as Ollama
+cloud "Google Gemini" as Gemini
+cloud "Веб-поиск\nDuckDuckGo / Google CSE" as Search
+cloud "Git-провайдеры\nGitHub / GitLab raw CRD" as GitProviders
+rectangle "Браузер" as Browser
+rectangle "Терминал" as Terminal
+
+Admin --> Terminal : запускает CLI и TUI
+Developer --> Terminal : изучает CRD и генерирует документацию
+Admin --> Browser : открывает Web UI
+Developer --> Browser : использует дашборд и генератор
+
+Terminal --> PyApp : ./crd-wizard-py.py
+Terminal --> GoApp : crd-wizard tui / generate / export
+Browser --> GoApp : HTTP-запросы
+
+PyApp --> Kubectl : выполняет команды
+Kubectl --> Kubeconfig : читает выбранный контекст
+Kubectl --> ApiServer : JSON API операции
+
+GoApp --> Kubeconfig : загружает контексты
+GoApp --> ApiServer : REST-вызовы через client-go
+ApiServer --> K8sData : читает и валидирует ресурсы
+
+GoApp --> Ollama : опциональный локальный inference
+GoApp --> Gemini : опциональный hosted inference
+GoApp --> Search : опциональный RAG-поиск
+GoApp --> GitProviders : получает CRD-манифесты по URL
+
+@enduml

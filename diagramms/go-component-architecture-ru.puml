@@ -1,0 +1,108 @@
+@startuml
+title Компонентная архитектура CR(D) Wizard на Go
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+package "cmd" {
+  [root command\nCobra-флаги] as RootCmd
+  [команда web] as WebCmd
+  [команда tui] as TuiCmd
+  [команда generate] as GenerateCmd
+  [команда export] as ExportCmd
+  [команда version] as VersionCmd
+}
+
+package "internal/web" {
+  [HTTP Server] as Server
+  [Встроенная статика Next.js] as StaticUI
+  [API handlers] as Handlers
+}
+
+package "ui" {
+  [Next.js страницы\nсписок CRD, экземпляры,\nресурс, генератор] as NextUI
+  [React context и компоненты] as ReactComponents
+}
+
+package "internal/tui" {
+  [Главная модель Bubble Tea] as MainModel
+  [Модель списка CRD] as CrdListModel
+  [Модель списка экземпляров] as InstanceListModel
+  [Модель детального просмотра] as DetailViewModel
+  [Модальные окна и клавиши] as TuiSupport
+}
+
+package "internal/k8s" {
+  [ClusterManager] as ClusterManager
+  [Клиент Kubernetes] as K8sClient
+  [Построитель графа ресурсов] as GraphBuilder
+}
+
+package "internal/generator" {
+  [Генератор документации] as Generator
+  [HTML и Markdown шаблоны] as Templates
+}
+
+package "internal/ai" {
+  [AI Client] as AIClient
+  interface "LLMProvider" as LLMProvider
+  [Ollama Provider] as OllamaProvider
+  [Gemini Provider] as GeminiProvider
+  [Поисковое обогащение] as SearchAugmentation
+}
+
+package "internal/models" {
+  [Модели CRD и API] as Models
+  [Модели ResourceGraph и Health] as GraphModels
+}
+
+package "internal/logger" {
+  [Logger и HTTP middleware] as Logger
+}
+
+RootCmd --> WebCmd
+RootCmd --> TuiCmd
+RootCmd --> GenerateCmd
+RootCmd --> ExportCmd
+RootCmd --> VersionCmd
+
+WebCmd --> ClusterManager : инициализирует контексты
+WebCmd --> AIClient : опционально
+WebCmd --> Server : запускает
+Server --> StaticUI : отдает файлы
+Server --> Handlers : маршруты /api/*
+StaticUI ..> NextUI : собрано из
+NextUI --> ReactComponents
+NextUI --> Handlers : браузер вызывает API
+
+TuiCmd --> ClusterManager : инициализирует контексты
+TuiCmd --> AIClient : опционально
+TuiCmd --> MainModel : запускает TUI
+MainModel --> CrdListModel
+MainModel --> InstanceListModel
+MainModel --> DetailViewModel
+MainModel --> TuiSupport
+
+Handlers --> ClusterManager : выбирает кластер по заголовку
+Handlers --> K8sClient : CRD, CR, события, health
+Handlers --> GraphBuilder : строит ownership-граф
+Handlers --> Generator : генерирует и экспортирует docs
+Handlers --> AIClient : генерирует контекст CRD
+GenerateCmd --> Generator
+ExportCmd --> Generator
+
+ClusterManager --> K8sClient : владеет клиентами по контекстам
+K8sClient --> Models : преобразует Kubernetes-объекты
+GraphBuilder --> GraphModels
+Generator --> Models
+AIClient --> LLMProvider
+LLMProvider <|.. OllamaProvider
+LLMProvider <|.. GeminiProvider
+AIClient --> SearchAugmentation
+AIClient --> K8sClient : примеры и dry-run валидация
+Server --> Logger
+
+@enduml

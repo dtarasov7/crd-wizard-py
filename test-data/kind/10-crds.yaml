@@ -1,0 +1,383 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: widgets.lab.crd-wizard.example.com
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    crd-wizard-py/test-data: "true"
+spec:
+  group: lab.crd-wizard.example.com
+  scope: Namespaced
+  names:
+    plural: widgets
+    singular: widget
+    kind: Widget
+    listKind: WidgetList
+    shortNames:
+      - wdgt
+    categories:
+      - crd-wizard-test
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Mode
+          type: string
+          jsonPath: .spec.mode
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Ready
+          type: integer
+          jsonPath: .status.readyReplicas
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: Widget is a namespaced test resource with a deep OpenAPI schema.
+          properties:
+            spec:
+              type: object
+              required:
+                - image
+                - mode
+                - replicas
+              properties:
+                image:
+                  type: string
+                  description: Container image used by the widget controller.
+                replicas:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+                  description: Desired number of widget replicas.
+                mode:
+                  type: string
+                  enum:
+                    - standard
+                    - canary
+                    - maintenance
+                  description: Reconciliation mode used by the controller.
+                features:
+                  type: array
+                  description: Optional feature flags enabled for this widget.
+                  items:
+                    type: string
+                    enum:
+                      - cache
+                      - tracing
+                      - autoscale
+                      - audit
+                limits:
+                  type: object
+                  description: Resource limit hints.
+                  properties:
+                    cpu:
+                      type: string
+                      pattern: ^[0-9]+m?$
+                    memory:
+                      type: string
+                      pattern: ^[0-9]+(Mi|Gi)$
+                network:
+                  type: object
+                  description: Network endpoints exposed by the widget.
+                  properties:
+                    ports:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - port
+                        properties:
+                          name:
+                            type: string
+                          port:
+                            type: integer
+                            minimum: 1
+                            maximum: 65535
+                          protocol:
+                            type: string
+                            enum:
+                              - TCP
+                              - UDP
+                    ingress:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                        hosts:
+                          type: array
+                          items:
+                            type: string
+                placement:
+                  type: object
+                  description: Scheduling preferences for a two-node kind cluster.
+                  properties:
+                    nodeSelector:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    tolerations:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          key:
+                            type: string
+                          operator:
+                            type: string
+                            enum:
+                              - Exists
+                              - Equal
+                          value:
+                            type: string
+                          effect:
+                            type: string
+                            enum:
+                              - NoSchedule
+                              - PreferNoSchedule
+                              - NoExecute
+                rollout:
+                  type: object
+                  properties:
+                    strategy:
+                      type: string
+                      enum:
+                        - Rolling
+                        - Recreate
+                        - BlueGreen
+                    maxUnavailable:
+                      type: string
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum:
+                    - Pending
+                    - Ready
+                    - Degraded
+                readyReplicas:
+                  type: integer
+                observedGeneration:
+                  type: integer
+                endpoints:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      url:
+                        type: string
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - status
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: clustersettings.platform.crd-wizard.example.com
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    crd-wizard-py/test-data: "true"
+spec:
+  group: platform.crd-wizard.example.com
+  scope: Cluster
+  names:
+    plural: clustersettings
+    singular: clustersetting
+    kind: ClusterSetting
+    listKind: ClusterSettingList
+    shortNames:
+      - cset
+    categories:
+      - crd-wizard-test
+  versions:
+    - name: v1beta1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Profile
+          type: string
+          jsonPath: .spec.profile
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: ClusterSetting is a cluster-scoped resource for multi-scope testing.
+          properties:
+            spec:
+              type: object
+              required:
+                - profile
+              properties:
+                profile:
+                  type: string
+                  enum:
+                    - dev
+                    - stage
+                    - prod
+                featureGates:
+                  type: object
+                  description: Boolean feature-gate map.
+                  additionalProperties:
+                    type: boolean
+                contacts:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - email
+                    properties:
+                      name:
+                        type: string
+                      email:
+                        type: string
+                      onCall:
+                        type: boolean
+                policy:
+                  type: object
+                  properties:
+                    admission:
+                      type: object
+                      properties:
+                        enforce:
+                          type: boolean
+                        deniedRegistries:
+                          type: array
+                          items:
+                            type: string
+                    audit:
+                      type: object
+                      properties:
+                        level:
+                          type: string
+                          enum:
+                            - metadata
+                            - request
+                            - requestResponse
+                        sinks:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              url:
+                                type: string
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                applied:
+                  type: boolean
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      reason:
+                        type: string
+                      message:
+                        type: string
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: runbooks.ops.crd-wizard.example.com
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    crd-wizard-py/test-data: "true"
+spec:
+  group: ops.crd-wizard.example.com
+  scope: Namespaced
+  names:
+    plural: runbooks
+    singular: runbook
+    kind: Runbook
+    listKind: RunbookList
+    shortNames:
+      - rb
+    categories:
+      - crd-wizard-test
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: Runbook intentionally has no instances in the test data.
+          properties:
+            spec:
+              type: object
+              required:
+                - severity
+                - steps
+              properties:
+                severity:
+                  type: string
+                  enum:
+                    - low
+                    - medium
+                    - high
+                    - critical
+                owner:
+                  type: string
+                steps:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - command
+                    properties:
+                      name:
+                        type: string
+                      command:
+                        type: string
+                      timeoutSeconds:
+                        type: integer
+                        minimum: 1
+                links:
+                  type: object
+                  additionalProperties:
+                    type: string
+            status:
+              type: object
+              properties:
+                lastExecuted:
+                  type: string
+                  format: date-time
+                result:
+                  type: string

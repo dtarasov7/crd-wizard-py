@@ -1,0 +1,58 @@
+@startuml
+title Архитектура развертывания в Kubernetes
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor "Пользователь" as User
+cloud "Внешняя сеть" as Internet
+
+node "Кластер Kubernetes" as Cluster {
+  node "Ingress Controller" as IngressController {
+    [Ingress\ncrd-wizard] as Ingress
+  }
+
+  package "namespace crd-wizard" as Namespace {
+    [Service\nport 80 -> 8080] as Service
+    node "Deployment\ncrd-wizard" as Deployment {
+      [Pod\nконтейнер crd-wizard] as Pod
+      [Go Web Server\n:8080] as WebServer
+      [Встроенный Web UI] as EmbeddedUI
+    }
+    [ServiceAccount] as ServiceAccount
+  }
+
+  package "Cluster RBAC" as RBAC {
+    [ClusterRole\nчтение CRD, CR,\nсобытий и ресурсов] as ClusterRole
+    [ClusterRoleBinding] as ClusterRoleBinding
+  }
+
+  rectangle "Kubernetes API Server" as ApiServer
+  database "Ресурсы кластера\nCRD, CR, Events,\nOwnerReferences" as Resources
+}
+
+cloud "Опциональный AI Provider\nOllama или Gemini" as AIProvider
+cloud "Опциональный поисковый провайдер\nDuckDuckGo или Google CSE" as SearchProvider
+cloud "Git URL источники\nCRD-манифесты" as GitSources
+
+User --> Internet : открывает дашборд
+Internet --> Ingress : HTTP
+Ingress --> Service : маршрутизирует трафик
+Service --> Pod : targetPort 8080
+Pod --> WebServer
+WebServer --> EmbeddedUI : отдает статический UI
+
+WebServer --> ApiServer : запросы client-go
+ApiServer --> Resources : list, get, dry-run
+WebServer --> ServiceAccount : работает с identity
+ServiceAccount --> ClusterRoleBinding
+ClusterRoleBinding --> ClusterRole
+ClusterRole --> ApiServer : разрешает чтение API и валидацию
+
+WebServer --> AIProvider : опциональная AI-генерация
+WebServer --> SearchProvider : опциональный RAG-поиск
+WebServer --> GitSources : опциональная загрузка CRD по URL
+
+@enduml

@@ -1,0 +1,233 @@
+apiVersion: lab.crd-wizard.example.com/v1alpha1
+kind: Widget
+metadata:
+  name: api-gateway
+  namespace: crd-wizard-lab
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    tier: edge
+  annotations:
+    crd-wizard-py/description: Ready namespaced custom resource with nested spec and status.
+spec:
+  image: ghcr.io/example/api-gateway:v1.2.3
+  replicas: 2
+  mode: standard
+  features:
+    - cache
+    - tracing
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  network:
+    ports:
+      - name: http
+        port: 8080
+        protocol: TCP
+      - name: metrics
+        port: 9090
+        protocol: TCP
+    ingress:
+      enabled: true
+      hosts:
+        - api.kind.local
+        - api-alt.kind.local
+  placement:
+    nodeSelector:
+      kubernetes.io/os: linux
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: edge
+        effect: NoSchedule
+  rollout:
+    strategy: Rolling
+    maxUnavailable: 25%
+status:
+  phase: Ready
+  readyReplicas: 2
+  observedGeneration: 1
+  endpoints:
+    - name: public
+      url: http://api.kind.local
+    - name: metrics
+      url: http://api.kind.local/metrics
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Reconciled
+      message: All widget replicas are available.
+      lastTransitionTime: "2026-06-17T10:00:00Z"
+---
+apiVersion: lab.crd-wizard.example.com/v1alpha1
+kind: Widget
+metadata:
+  name: payments
+  namespace: crd-wizard-lab
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    tier: backend
+  annotations:
+    crd-wizard-py/description: Degraded resource used to test status and warning events.
+spec:
+  image: ghcr.io/example/payments:v0.9.1
+  replicas: 3
+  mode: canary
+  features:
+    - tracing
+    - autoscale
+    - audit
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+  network:
+    ports:
+      - name: grpc
+        port: 7070
+        protocol: TCP
+    ingress:
+      enabled: false
+      hosts: []
+  placement:
+    nodeSelector:
+      kubernetes.io/os: linux
+      node-role.kubernetes.io/worker: ""
+    tolerations: []
+  rollout:
+    strategy: BlueGreen
+    maxUnavailable: 0%
+status:
+  phase: Degraded
+  readyReplicas: 1
+  observedGeneration: 2
+  endpoints:
+    - name: grpc
+      url: dns:///payments.crd-wizard-lab.svc.cluster.local:7070
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: BackendUnavailable
+      message: Only one replica passed readiness checks.
+      lastTransitionTime: "2026-06-17T10:05:00Z"
+    - type: Progressing
+      status: "True"
+      reason: CanaryActive
+      message: Canary rollout is still active.
+      lastTransitionTime: "2026-06-17T10:03:00Z"
+---
+apiVersion: lab.crd-wizard.example.com/v1alpha1
+kind: Widget
+metadata:
+  name: batch-worker
+  namespace: crd-wizard-ops
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+    tier: worker
+spec:
+  image: ghcr.io/example/batch-worker:v2.0.0
+  replicas: 0
+  mode: maintenance
+  features:
+    - audit
+  limits:
+    cpu: 250m
+    memory: 128Mi
+  network:
+    ports:
+      - name: metrics
+        port: 9100
+        protocol: TCP
+    ingress:
+      enabled: false
+      hosts: []
+  placement:
+    nodeSelector:
+      kubernetes.io/os: linux
+    tolerations: []
+  rollout:
+    strategy: Recreate
+    maxUnavailable: 100%
+status:
+  phase: Pending
+  readyReplicas: 0
+  observedGeneration: 1
+  endpoints: []
+  conditions:
+    - type: Ready
+      status: "Unknown"
+      reason: Maintenance
+      message: Widget is paused for maintenance testing.
+      lastTransitionTime: "2026-06-17T10:10:00Z"
+---
+apiVersion: platform.crd-wizard.example.com/v1beta1
+kind: ClusterSetting
+metadata:
+  name: global-runtime
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+spec:
+  profile: dev
+  featureGates:
+    topologyAwareHints: true
+    strictAdmission: false
+    ephemeralContainers: true
+  contacts:
+    - name: Platform Team
+      email: platform@example.com
+      onCall: true
+    - name: SRE Team
+      email: sre@example.com
+      onCall: false
+  policy:
+    admission:
+      enforce: false
+      deniedRegistries:
+        - docker.io/unknown
+    audit:
+      level: metadata
+      sinks:
+        - name: local
+          url: http://audit.crd-wizard-lab.svc.cluster.local
+status:
+  phase: Applied
+  applied: true
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: PolicyApplied
+      message: Runtime settings were applied to the test cluster.
+---
+apiVersion: platform.crd-wizard.example.com/v1beta1
+kind: ClusterSetting
+metadata:
+  name: security-baseline
+  labels:
+    app.kubernetes.io/part-of: crd-wizard-py
+spec:
+  profile: stage
+  featureGates:
+    topologyAwareHints: true
+    strictAdmission: true
+    ephemeralContainers: false
+  contacts:
+    - name: Security Team
+      email: security@example.com
+      onCall: true
+  policy:
+    admission:
+      enforce: true
+      deniedRegistries:
+        - docker.io/library
+        - insecure.registry.local
+    audit:
+      level: request
+      sinks:
+        - name: siem
+          url: https://siem.example.com/kind
+status:
+  phase: Warning
+  applied: false
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: AuditSinkUnavailable
+      message: The configured audit sink is unreachable from the kind cluster.

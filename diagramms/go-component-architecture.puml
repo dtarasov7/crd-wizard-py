@@ -1,0 +1,108 @@
+@startuml
+title CR(D) Wizard Go Component Architecture
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+package "cmd" {
+  [root command\nCobra flags] as RootCmd
+  [web command] as WebCmd
+  [tui command] as TuiCmd
+  [generate command] as GenerateCmd
+  [export command] as ExportCmd
+  [version command] as VersionCmd
+}
+
+package "internal/web" {
+  [HTTP Server] as Server
+  [Embedded Next.js static UI] as StaticUI
+  [API handlers] as Handlers
+}
+
+package "ui" {
+  [Next.js pages\nCRD list, instances,\nresource, generator] as NextUI
+  [React context and components] as ReactComponents
+}
+
+package "internal/tui" {
+  [Bubble Tea main model] as MainModel
+  [CRD list model] as CrdListModel
+  [Instance list model] as InstanceListModel
+  [Detail view model] as DetailViewModel
+  [Modal and key handling] as TuiSupport
+}
+
+package "internal/k8s" {
+  [ClusterManager] as ClusterManager
+  [Kubernetes Client] as K8sClient
+  [Resource graph builder] as GraphBuilder
+}
+
+package "internal/generator" {
+  [Documentation Generator] as Generator
+  [HTML and Markdown templates] as Templates
+}
+
+package "internal/ai" {
+  [AI Client] as AIClient
+  interface "LLMProvider" as LLMProvider
+  [Ollama Provider] as OllamaProvider
+  [Gemini Provider] as GeminiProvider
+  [Search augmentation] as SearchAugmentation
+}
+
+package "internal/models" {
+  [CRD and API models] as Models
+  [ResourceGraph and Health models] as GraphModels
+}
+
+package "internal/logger" {
+  [Logger and HTTP middleware] as Logger
+}
+
+RootCmd --> WebCmd
+RootCmd --> TuiCmd
+RootCmd --> GenerateCmd
+RootCmd --> ExportCmd
+RootCmd --> VersionCmd
+
+WebCmd --> ClusterManager : initialize contexts
+WebCmd --> AIClient : optional
+WebCmd --> Server : start
+Server --> StaticUI : serves files
+Server --> Handlers : routes /api/*
+StaticUI ..> NextUI : built from
+NextUI --> ReactComponents
+NextUI --> Handlers : browser fetches API
+
+TuiCmd --> ClusterManager : initialize contexts
+TuiCmd --> AIClient : optional
+TuiCmd --> MainModel : start TUI
+MainModel --> CrdListModel
+MainModel --> InstanceListModel
+MainModel --> DetailViewModel
+MainModel --> TuiSupport
+
+Handlers --> ClusterManager : select cluster by header
+Handlers --> K8sClient : list CRDs, CRs, events, health
+Handlers --> GraphBuilder : build ownership graph
+Handlers --> Generator : generate and export docs
+Handlers --> AIClient : generate CRD context
+GenerateCmd --> Generator
+ExportCmd --> Generator
+
+ClusterManager --> K8sClient : owns per-context clients
+K8sClient --> Models : maps Kubernetes objects
+GraphBuilder --> GraphModels
+Generator --> Models
+AIClient --> LLMProvider
+LLMProvider <|.. OllamaProvider
+LLMProvider <|.. GeminiProvider
+AIClient --> SearchAugmentation
+AIClient --> K8sClient : examples and dry-run validation
+Server --> Logger
+
+@enduml

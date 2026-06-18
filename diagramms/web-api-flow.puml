@@ -1,0 +1,84 @@
+@startuml
+title Web API Runtime Flow
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor User
+participant "Browser\nNext.js UI" as Browser
+participant "Go HTTP Server\ninternal/web" as Server
+participant "Logger Middleware" as Logger
+participant "API Handler" as Handler
+participant "ClusterManager" as Manager
+participant "Kubernetes Client\nclient-go" as Client
+participant "Kubernetes API Server" as Api
+participant "Generator" as Generator
+participant "AI Client" as AI
+participant "LLM Provider\nOllama or Gemini" as LLM
+participant "Web Search" as Search
+
+User -> Browser : open dashboard or generator
+Browser -> Server : GET static page
+Server --> Browser : embedded HTML, JS, CSS
+
+Browser -> Server : GET /api/clusters
+Server -> Logger : log request
+Logger -> Handler : dispatch
+Handler -> Manager : ListClusters()
+Manager --> Handler : contexts
+Handler --> Browser : cluster list JSON
+
+Browser -> Server : GET /api/crds\nX-Cluster-Name optional
+Server -> Logger : log request
+Logger -> Handler : dispatch
+Handler -> Manager : getClientForRequest()
+Manager --> Handler : selected client
+Handler -> Client : list CRDs and count instances
+Client -> Api : apiextensions list CRDs
+Client -> Api : dynamic list custom resources
+Api --> Client : CRDs and instance counts
+Client --> Handler : API CRD models
+Handler --> Browser : CRD list JSON
+
+alt User opens instances or resource details
+  Browser -> Server : GET /api/crs, /api/cr, /api/events, /api/resource-graph
+  Handler -> Client : query selected resource data
+  Client -> Api : dynamic, core, discovery requests
+  Api --> Client : CRs, events, ownership data
+  Client --> Handler : resource payload
+  Handler --> Browser : JSON response
+end
+
+alt User exports documentation
+  Browser -> Server : GET /api/export or /api/export-all
+  Handler -> Client : GetFullCRD()
+  Client -> Api : fetch CRD schema
+  Api --> Client : CRD
+  Handler -> Generator : Generate(html or markdown)
+  Generator --> Handler : document bytes
+  Handler --> Browser : file or ZIP download
+end
+
+alt AI context generation is enabled
+  Browser -> Server : POST /api/crd/generate-context
+  Handler -> AI : GenerateCrdContext()
+  par Context augmentation
+    AI -> Client : FetchCRDExamples()
+    Client -> Api : list live examples
+    Api --> Client : examples
+  and Optional web search
+    AI -> Search : search CRD examples
+    Search --> AI : result snippets
+  end
+  AI -> LLM : augmented prompt
+  LLM --> AI : generated content
+  AI -> Client : DryRun(generated YAML)
+  Client -> Api : server-side dry-run
+  Api --> Client : validation result
+  AI --> Handler : generated text
+  Handler --> Browser : text/plain response
+end
+
+@enduml

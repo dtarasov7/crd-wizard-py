@@ -1,0 +1,63 @@
+@startuml
+title Архитектура CRD Wizard Py
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor "Пользователь терминала" as User
+
+package "crd-wizard-py.py" {
+  [argparse CLI] as CLI
+  [curses TUI] as TUI
+  [Обертка Kubectl] as KubectlWrapper
+  [Каталог CRD] as Catalog
+  [Построитель дерева схемы] as SchemaTree
+  [Построитель дерева объекта] as ObjectTree
+  [Браузер экземпляров] as InstanceBrowser
+  [Просмотр событий] as EventViewer
+  [Переключатель контекстов] as ContextSwitcher
+  [Помощник k9s plugin] as K9sHelper
+  [JSON-форматирование\nи утилиты] as Utilities
+}
+
+rectangle "исполняемый kubectl" as Kubectl
+rectangle "kubeconfig\nконтексты и учетные данные" as Kubeconfig
+
+cloud "Кластер Kubernetes" as Cluster {
+  rectangle "Kubernetes API Server" as ApiServer
+  database "CRD, CR,\nEvents, схемы" as ResourceData
+}
+
+rectangle "k9s" as K9s
+
+User --> CLI : запускает скрипт с флагами
+CLI --> TUI : инициализирует приложение
+TUI --> Catalog : список и фильтр CRD
+TUI --> SchemaTree : раскрывает OpenAPI-схему
+TUI --> InstanceBrowser : показывает custom resources
+TUI --> ObjectTree : инспектирует выбранный ресурс
+TUI --> EventViewer : показывает связанные события
+TUI --> ContextSwitcher : меняет kubeconfig context
+TUI --> K9sHelper : печатает plugin или запускает k9s
+
+Catalog --> KubectlWrapper
+SchemaTree --> Utilities
+InstanceBrowser --> KubectlWrapper
+ObjectTree --> Utilities
+EventViewer --> KubectlWrapper
+ContextSwitcher --> KubectlWrapper
+K9sHelper --> K9s
+
+KubectlWrapper --> Kubectl : subprocess.run
+Kubectl --> Kubeconfig : выбранный контекст
+Kubectl --> ApiServer : kubectl get ... -o json
+ApiServer --> ResourceData : читает данные
+ResourceData --> ApiServer
+ApiServer --> Kubectl : JSON payload
+Kubectl --> KubectlWrapper : stdout
+KubectlWrapper --> TUI : parsed dictionaries
+
+@enduml

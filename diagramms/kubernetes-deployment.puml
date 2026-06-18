@@ -1,0 +1,58 @@
+@startuml
+title Kubernetes Deployment Architecture
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam wrapWidth 220
+skinparam maxMessageSize 180
+
+actor "User" as User
+cloud "External Network" as Internet
+
+node "Kubernetes Cluster" as Cluster {
+  node "Ingress Controller" as IngressController {
+    [Ingress\ncrd-wizard] as Ingress
+  }
+
+  package "crd-wizard namespace" as Namespace {
+    [Service\nport 80 -> 8080] as Service
+    node "Deployment\ncrd-wizard" as Deployment {
+      [Pod\ncrd-wizard container] as Pod
+      [Go Web Server\n:8080] as WebServer
+      [Embedded Web UI] as EmbeddedUI
+    }
+    [ServiceAccount] as ServiceAccount
+  }
+
+  package "Cluster RBAC" as RBAC {
+    [ClusterRole\nread CRDs, CRs,\nevents and resources] as ClusterRole
+    [ClusterRoleBinding] as ClusterRoleBinding
+  }
+
+  rectangle "Kubernetes API Server" as ApiServer
+  database "Cluster resources\nCRDs, CRs, Events,\nOwnerReferences" as Resources
+}
+
+cloud "Optional AI Provider\nOllama or Gemini" as AIProvider
+cloud "Optional Search Provider\nDuckDuckGo or Google CSE" as SearchProvider
+cloud "Git URL Sources\nCRD manifests" as GitSources
+
+User --> Internet : opens dashboard
+Internet --> Ingress : HTTP
+Ingress --> Service : route traffic
+Service --> Pod : targetPort 8080
+Pod --> WebServer
+WebServer --> EmbeddedUI : serves static UI
+
+WebServer --> ApiServer : client-go requests
+ApiServer --> Resources : list, get, dry-run
+WebServer --> ServiceAccount : runs with identity
+ServiceAccount --> ClusterRoleBinding
+ClusterRoleBinding --> ClusterRole
+ClusterRole --> ApiServer : authorizes API reads and validation
+
+WebServer --> AIProvider : optional AI generation
+WebServer --> SearchProvider : optional RAG search
+WebServer --> GitSources : optional CRD fetch by URL
+
+@enduml
