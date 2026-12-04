@@ -19,6 +19,7 @@ cloud "Кластеры Kubernetes" as K8s {
 
 rectangle "kubeconfig\nконтексты и учетные данные" as Kubeconfig
 rectangle "kubectl" as Kubectl
+rectangle "Локальный JSON с CRD" as CrdFile
 rectangle "Локальный Ollama" as Ollama
 cloud "Google Gemini" as Gemini
 cloud "Веб-поиск\nDuckDuckGo / Google CSE" as Search
@@ -31,10 +32,11 @@ Developer --> Terminal : изучает CRD и генерирует докуме
 Admin --> Browser : открывает Web UI
 Developer --> Browser : использует дашборд и генератор
 
-Terminal --> PyApp : ./crd-wizard-py.py
+Terminal --> PyApp : ./crd-wizard.py
 Terminal --> GoApp : crd-wizard tui / generate / export
 Browser --> GoApp : HTTP-запросы
 
+PyApp <--> CrdFile : JSON
 PyApp --> Kubectl : выполняет команды
 Kubectl --> Kubeconfig : читает выбранный контекст
 Kubectl --> ApiServer : JSON API операции

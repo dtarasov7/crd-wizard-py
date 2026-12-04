@@ -9,7 +9,7 @@ skinparam maxMessageSize 180
 
 actor "Пользователь терминала" as User
 
-package "crd-wizard-py.py" {
+package "crd-wizard.py" {
   [argparse CLI] as CLI
   [curses TUI] as TUI
   [Обертка Kubectl] as KubectlWrapper
@@ -32,6 +32,7 @@ cloud "Кластер Kubernetes" as Cluster {
 }
 
 rectangle "k9s" as K9s
+rectangle "Локальный JSON с CRD" as CrdFile
 
 User --> CLI : запускает скрипт с флагами
 CLI --> TUI : инициализирует приложение
@@ -44,6 +45,9 @@ TUI --> ContextSwitcher : меняет kubeconfig context
 TUI --> K9sHelper : печатает plugin или запускает k9s
 
 Catalog --> KubectlWrapper
+Catalog --> CrdFile : загружает CRD
+CLI --> CrdFile : выгружает все CRD
+CLI --> KubectlWrapper : --export-crds
 SchemaTree --> Utilities
 InstanceBrowser --> KubectlWrapper
 ObjectTree --> Utilities

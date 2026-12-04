@@ -9,7 +9,7 @@ skinparam maxMessageSize 180
 
 actor "Terminal User" as User
 
-package "crd-wizard-py.py" {
+package "crd-wizard.py" {
   [argparse CLI] as CLI
   [curses TUI] as TUI
   [Kubectl wrapper] as KubectlWrapper
@@ -32,6 +32,7 @@ cloud "Kubernetes Cluster" as Cluster {
 }
 
 rectangle "k9s" as K9s
+rectangle "Local CRD JSON" as CrdFile
 
 User --> CLI : starts script with flags
 CLI --> TUI : initializes application
@@ -44,6 +45,9 @@ TUI --> ContextSwitcher : change kubeconfig context
 TUI --> K9sHelper : print plugin or launch k9s
 
 Catalog --> KubectlWrapper
+Catalog --> CrdFile : loads CRDs
+CLI --> CrdFile : exports all CRDs
+CLI --> KubectlWrapper : --export-crds
 SchemaTree --> Utilities
 InstanceBrowser --> KubectlWrapper
 ObjectTree --> Utilities
